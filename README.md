@@ -21,9 +21,11 @@ A beautifully integrated card that combines a state badge with a fading history 
 * **Prerequisite:** You must have [mini-graph-card](https://github.com/kalkih/mini-graph-card) installed in your Home Assistant instance. Our card acts as a smart, styled wrapper around it.
 
 **Sensor Graph - Solid Color**
+
 ![Sensor Graph - Solid Color Screenshot](images/sensor-graph-solid.png)
 
 **Sensor Graph - Color Range**
+
 ![Sensor Graph - Color Range Screenshot](images/sensor-graph-range.png)
 
 ### 2. Sensor Bar Card (`custom:sensor-bar-card`)
@@ -32,9 +34,11 @@ A clean entity card featuring a dynamic background gradient that fills up based 
 * **Prerequisite:** None! This card is entirely native and zero-dependency.
 
 **Sensor Bar - Percentage**
+
 ![Sensor Bar - Percentage Screenshot](images/sensor-bar-percent.png)
 
 **Sensor Bar - Value**
+
 ![Sensor Bar - Value Screenshot](images/sensor-bar-value.png)
 
 ---
