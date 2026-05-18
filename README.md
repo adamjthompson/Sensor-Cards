@@ -1,4 +1,4 @@
-# 🛠️ Home Assistant Custom Sensor Cards
+# 🛠️ Custom Sensor Cards for Home Assistant
 
 A collection of sleek, highly-customizable sensor cards for your Home Assistant dashboard. These cards replicate the clean aesthetic of Mushroom Cards but introduce advanced dynamic color thresholds and built-in Visual Editor support—without relying on heavy DOM-manipulation plugins like `card-mod`.
 
