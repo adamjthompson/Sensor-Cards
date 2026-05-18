@@ -1,0 +1,6 @@
+{
+  "name": "Sensor Cards",
+  "render_readme": true,
+  "type": "plugin",
+  "filename": "sensor-cards.js"
+}
