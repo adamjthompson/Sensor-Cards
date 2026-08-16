@@ -1,8 +1,8 @@
-# 🛠️ Custom Sensor Cards for Home Assistant
+# Custom Sensor Cards for Home Assistant
 
 A collection of sleek, highly-customizable sensor cards for your Home Assistant dashboard. These cards replicate the clean aesthetic of Mushroom Cards but introduce advanced dynamic color thresholds and built-in Visual Editor support—without relying on heavy DOM-manipulation plugins like `card-mod`.
 
-## ✨ Features
+## Features
 
 - **Fully Visual Editor:** No YAML required! Configure everything directly from the Home Assistant UI.
 - **Dynamic Color Thresholds:** Change the color of your graphs or progress bars based on the sensor's current value.
@@ -13,7 +13,7 @@ A collection of sleek, highly-customizable sensor cards for your Home Assistant 
 
 ---
 
-## 📦 Included Cards
+## Included Cards
 
 ### 1. Sensor Graph Card (`custom:sensor-graph-card`)
 A beautifully integrated card that combines a state badge with a fading history graph. Perfect for temperatures, network speeds, or any fluctuating metric.
@@ -43,7 +43,7 @@ A clean entity card featuring a dynamic background gradient that fills up based 
 
 ---
 
-## 📦 Installation
+## Installation
 
 This card is designed to be installed via [HACS](https://hacs.xyz/).
 
@@ -56,7 +56,7 @@ This card is designed to be installed via [HACS](https://hacs.xyz/).
 
 ---
 
-## ⚙️ Configuration
+## Configuration
 
 Both cards fully support Home Assistant's visual UI editor. Simply click **Add Card**, search for "Sensor Graph Card" or "Sensor Bar Card", and configure your options via the menus.
 
@@ -123,7 +123,7 @@ color_high: '#ff5555'
 
 ---
 
-## 📝 Notes & Limitations
+## Notes & Limitations
 
 * The **Sensor Bar Card** calculates threshold triggers based on *percentage*. If you supply a `max_value`, ensure your `threshold_low/med/high` values are set as percentages (0-100), not the raw values.
 * Ensure you use full 6-character hex codes (e.g., `#ff5555` instead of `#f55`) to ensure the built-in hex-to-rgb converter works correctly for the gradient bars.
