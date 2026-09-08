@@ -101,7 +101,7 @@ color_high: '#ff5555'
 
 ---
 
-## 🎛️ Configuration Variables
+## Configuration Variables
 
 | Name | Type | Default | Description |
 |------|------|---------|-------------|
