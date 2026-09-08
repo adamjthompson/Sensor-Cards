@@ -1,5 +1,126 @@
 // ==============================================================================
-// 1. SENSOR GRAPH CARD EDITOR
+// 1. SHARED: TAP / HOLD / DOUBLE-TAP ACTION HANDLING
+// ==============================================================================
+// Shared by SensorGraphCard and SensorBarCard so the hold/double-tap timing
+// logic only lives in one place. `card` is the custom element instance
+// (needs `_config` and `_hass`); `el` is the element that receives pointer
+// events (each card's `ha-card`).
+function getActionConfig(config, kind) {
+  const configured = config[kind];
+  if (configured) return configured;
+  if (kind === "tap_action") {
+    return config.entity ? { action: "more-info" } : { action: "none" };
+  }
+  return { action: "none" };
+}
+
+function handleCardAction(card, actionConfig) {
+  if (!actionConfig || actionConfig.action === "none") return;
+  const entityId = actionConfig.entity || card._config.entity;
+
+  switch (actionConfig.action) {
+    case "more-info":
+      if (!entityId) return;
+      card.dispatchEvent(
+        new CustomEvent("hass-more-info", {
+          detail: { entityId },
+          bubbles: true,
+          composed: true,
+        })
+      );
+      break;
+    case "navigate":
+      if (!actionConfig.navigation_path) return;
+      window.history.pushState(null, "", actionConfig.navigation_path);
+      window.dispatchEvent(new CustomEvent("location-changed", { bubbles: false }));
+      break;
+    case "url":
+      if (!actionConfig.url_path) return;
+      window.open(actionConfig.url_path);
+      break;
+    case "toggle":
+      if (!entityId || !card._hass) return;
+      card._hass.callService(entityId.split(".")[0], "toggle", {
+        entity_id: entityId,
+      });
+      break;
+    case "call-service":
+    case "perform-action": {
+      const service = actionConfig.perform_action || actionConfig.service;
+      if (!service || !card._hass) return;
+      const [domain, svc] = service.split(".");
+      card._hass.callService(
+        domain,
+        svc,
+        actionConfig.data || actionConfig.service_data || {},
+        actionConfig.target
+      );
+      break;
+    }
+    case "assist":
+      card.dispatchEvent(
+        new CustomEvent("hass-start-voice", { bubbles: true, composed: true })
+      );
+      break;
+    default:
+      break;
+  }
+}
+
+function attachActionHandlers(card, el) {
+  let holdTimer = null;
+  let holdTriggered = false;
+  let pendingTap = 0;
+  let tapTimeout = null;
+
+  const startPress = () => {
+    holdTriggered = false;
+    holdTimer = setTimeout(() => {
+      holdTriggered = true;
+      handleCardAction(card, getActionConfig(card._config, "hold_action"));
+    }, 500);
+  };
+  const cancelPress = () => {
+    if (holdTimer) {
+      clearTimeout(holdTimer);
+      holdTimer = null;
+    }
+  };
+  const endPress = () => {
+    cancelPress();
+    if (holdTriggered) return;
+
+    const doubleTapConfig = getActionConfig(card._config, "double_tap_action");
+    if (doubleTapConfig.action === "none") {
+      handleCardAction(card, getActionConfig(card._config, "tap_action"));
+      return;
+    }
+
+    const now = Date.now();
+    if (now - pendingTap < 250) {
+      pendingTap = 0;
+      if (tapTimeout) {
+        clearTimeout(tapTimeout);
+        tapTimeout = null;
+      }
+      handleCardAction(card, doubleTapConfig);
+    } else {
+      pendingTap = now;
+      tapTimeout = setTimeout(() => {
+        handleCardAction(card, getActionConfig(card._config, "tap_action"));
+      }, 250);
+    }
+  };
+
+  el.addEventListener("pointerdown", startPress);
+  el.addEventListener("pointerup", endPress);
+  el.addEventListener("pointercancel", cancelPress);
+  el.addEventListener("pointerleave", cancelPress);
+  el.addEventListener("contextmenu", (ev) => ev.preventDefault());
+}
+
+// ==============================================================================
+// 2. SENSOR GRAPH CARD EDITOR
 // ==============================================================================
 class SensorGraphCardEditor extends HTMLElement {
   constructor() {
@@ -46,6 +167,19 @@ class SensorGraphCardEditor extends HTMLElement {
         name: "use_thresholds",
         label: "Enable Color Thresholds",
         selector: { boolean: {} },
+      },
+      {
+        type: "grid",
+        name: "",
+        schema: [
+          { name: "tap_action", label: "Tap Action", selector: { ui_action: {} } },
+          { name: "hold_action", label: "Hold Action", selector: { ui_action: {} } },
+          {
+            name: "double_tap_action",
+            label: "Double Tap Action",
+            selector: { ui_action: {} },
+          },
+        ],
       },
     ];
 
@@ -125,6 +259,9 @@ class SensorGraphCardEditor extends HTMLElement {
           ? this._config.threshold_high
           : 80,
       color_high: this._config.color_high || "#ff5555",
+      tap_action: this._config.tap_action || { action: "more-info" },
+      hold_action: this._config.hold_action || { action: "none" },
+      double_tap_action: this._config.double_tap_action || { action: "none" },
     };
   }
 
@@ -142,7 +279,7 @@ class SensorGraphCardEditor extends HTMLElement {
 customElements.define("sensor-graph-card-editor", SensorGraphCardEditor);
 
 // ==============================================================================
-// 2. SENSOR GRAPH CARD
+// 3. SENSOR GRAPH CARD
 // ==============================================================================
 class SensorGraphCard extends HTMLElement {
   constructor() {
@@ -180,7 +317,7 @@ class SensorGraphCard extends HTMLElement {
         background-color: var(--ha-card-background, var(--card-background-color, #1c1c1c));
         box-shadow: var(--ha-card-box-shadow, 0px 2px 1px -1px rgba(0,0,0,0.2), 0px 1px 1px 0px rgba(0,0,0,0.14), 0px 1px 3px 0px rgba(0,0,0,0.12));
         border-radius: var(--ha-card-border-radius, 12px);
-        height: 56px; border: none;
+        height: 56px; border: none; cursor: pointer;
       }
       .info-container {
         display: flex; align-items: center; padding: 0 12px 0 10px; flex: 1 1 0%; min-width: max-content; z-index: 2;
@@ -224,6 +361,7 @@ class SensorGraphCard extends HTMLElement {
     this.content.appendChild(this.graphContainer);
     this.shadowRoot.appendChild(style);
     this.shadowRoot.appendChild(this.content);
+    attachActionHandlers(this, this.content);
   }
 
   _updateStaticUI() {
@@ -234,6 +372,30 @@ class SensorGraphCard extends HTMLElement {
     );
     this.iconElement.style.color = this._config.icon_color || "white";
   }
+
+  // Config keys owned by the wrapper itself; everything else in the card
+  // config is passed straight through to the underlying mini-graph-card so
+  // its other options (aggregate_func, group_by, animate, font_size, ...)
+  // work without needing to be re-implemented here.
+  static RESERVED_KEYS = new Set([
+    "type",
+    "entity",
+    "name",
+    "icon",
+    "icon_color",
+    "decimals",
+    "use_thresholds",
+    "base_color",
+    "threshold_low",
+    "threshold_med",
+    "threshold_high",
+    "color_low",
+    "color_med",
+    "color_high",
+    "tap_action",
+    "hold_action",
+    "double_tap_action",
+  ]);
 
   async _loadGraph() {
     const helpers = await window.loadCardHelpers();
@@ -255,6 +417,27 @@ class SensorGraphCard extends HTMLElement {
         fill: true,
       },
     };
+
+    const passthrough = {};
+    Object.keys(this._config).forEach((key) => {
+      if (!SensorGraphCard.RESERVED_KEYS.has(key)) {
+        passthrough[key] = this._config[key];
+      }
+    });
+    // Merge `show` instead of replacing it outright, so overriding a single
+    // flag (e.g. `show: { points: true }`) doesn't drop the compact defaults.
+    if (passthrough.show) {
+      graphConfig.show = Object.assign({}, graphConfig.show, passthrough.show);
+      delete passthrough.show;
+    }
+    Object.assign(graphConfig, passthrough);
+
+    // Actions are handled by the wrapper across the whole card row (see
+    // _attachActionHandlers); keep mini-graph-card's own tap handling off so
+    // clicks on the graph area don't also trigger its default more-info.
+    graphConfig.tap_action = { action: "none" };
+    graphConfig.hold_action = { action: "none" };
+    graphConfig.double_tap_action = { action: "none" };
 
     if (this._config.use_thresholds) {
       graphConfig.color_thresholds = [
@@ -330,7 +513,7 @@ class SensorGraphCard extends HTMLElement {
 customElements.define("sensor-graph-card", SensorGraphCard);
 
 // ==============================================================================
-// 3. SENSOR BAR CARD EDITOR (For Load Percentage & Calculated Values)
+// 4. SENSOR BAR CARD EDITOR (For Load Percentage & Calculated Values)
 // ==============================================================================
 class SensorBarCardEditor extends HTMLElement {
   constructor() {
@@ -387,6 +570,19 @@ class SensorBarCardEditor extends HTMLElement {
         name: "use_thresholds",
         label: "Enable Color Thresholds",
         selector: { boolean: {} },
+      },
+      {
+        type: "grid",
+        name: "",
+        schema: [
+          { name: "tap_action", label: "Tap Action", selector: { ui_action: {} } },
+          { name: "hold_action", label: "Hold Action", selector: { ui_action: {} } },
+          {
+            name: "double_tap_action",
+            label: "Double Tap Action",
+            selector: { ui_action: {} },
+          },
+        ],
       },
     ];
 
@@ -468,6 +664,9 @@ class SensorBarCardEditor extends HTMLElement {
           ? this._config.threshold_high
           : 90,
       color_high: this._config.color_high || "#ff5555",
+      tap_action: this._config.tap_action || { action: "more-info" },
+      hold_action: this._config.hold_action || { action: "none" },
+      double_tap_action: this._config.double_tap_action || { action: "none" },
     };
   }
 
@@ -485,7 +684,7 @@ class SensorBarCardEditor extends HTMLElement {
 customElements.define("sensor-bar-card-editor", SensorBarCardEditor);
 
 // ==============================================================================
-// 4. SENSOR BAR CARD (Progress Background)
+// 5. SENSOR BAR CARD (Progress Background)
 // ==============================================================================
 class SensorBarCard extends HTMLElement {
   constructor() {
@@ -523,7 +722,7 @@ class SensorBarCard extends HTMLElement {
         box-shadow: var(--ha-card-box-shadow, 0px 2px 1px -1px rgba(0,0,0,0.2), 0px 1px 1px 0px rgba(0,0,0,0.14), 0px 1px 3px 0px rgba(0,0,0,0.12));
         border-radius: var(--ha-card-border-radius, 12px);
         height: 56px; border: none; padding: 0 12px 0 16px;
-        transition: background 0.3s ease;
+        transition: background 0.3s ease; cursor: pointer;
       }
       .icon-wrapper {
         display: flex; align-items: center; justify-content: center;
@@ -553,6 +752,7 @@ class SensorBarCard extends HTMLElement {
 
     this.shadowRoot.appendChild(style);
     this.shadowRoot.appendChild(this.content);
+    attachActionHandlers(this, this.content);
   }
 
   _updateStaticUI() {
